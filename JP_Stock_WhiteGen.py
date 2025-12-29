@@ -1,83 +1,80 @@
 import requests
 from bs4 import BeautifulSoup
-import random
-import os
-import time
+import datetime
 
-class JapanStockWhiteGen:
-    def __init__(self):
-        self.headers = {
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-            "Accept-Language": "ja-JP,ja;q=0.9"
-        }
-        # 日本金融合规专用样式
-        self.template = """
-        <!DOCTYPE html>
-        <html lang="ja">
-        <head>
-            <meta charset="UTF-8"><title>{title}</title>
-            <style>
-                body {{ font-family: "Hiragino Sans", Meiryo, sans-serif; line-height: 1.8; color: #333; background: #f0f2f5; margin: 0; }}
-                .main-wrap {{ max-width: 850px; margin: 30px auto; background: #fff; padding: 50px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border-radius: 4px; }}
-                .top-label {{ background: #1a365d; color: #fff; display: inline-block; padding: 2px 12px; font-size: 13px; margin-bottom: 20px; }}
-                h1 {{ font-size: 26px; color: #1a365d; border-bottom: 2px solid #1a365d; padding-bottom: 15px; }}
-                h2 {{ font-size: 20px; color: #2c5282; background: #f8fafc; padding: 10px 15px; border-left: 6px solid #1a365d; margin-top: 40px; }}
-                p {{ margin-bottom: 20px; text-align: justify; }}
-                .disclaimer {{ background: #fff5f5; border: 1px solid #feb2b2; padding: 20px; font-size: 13px; margin-top: 50px; color: #c53030; }}
-            </style>
-        </head>
-        <body>
-            <div class="main-wrap">
-                <div class="top-label">投資戦略レポート 2025</div>
-                <h1>{title}</h1>
-                <div style="color:#718096; font-size:14px; margin-bottom:30px;">発行日: 2025年12月29日 | 証券市場分析チーム</div>
-                {content}
-                <div class="disclaimer">
-                    <strong>【免責事項】</strong><br>
-                    本レポートは情報提供のみを目的としており、特定の銘柄の売買を推奨するものではありません。株式投資には価格変動リスクがあり、元本を割り込む可能性があります。取引に際しては「契約締結前交付書面」を熟読し、ご自身の判断で行ってください。
-                </div>
-            </div>
-        </body>
-        </html>
+def generate_white_content():
+    print("🚀 正在从日经新闻/雅虎财经采集最新资讯...")
+    
+    # 采集目标：日经新闻 市场板块 (或使用 RSS 链接)
+    target_url = "https://www.nikkei.com/news/category/market/"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+
+    try:
+        response = requests.get(target_url, headers=headers, timeout=10)
+        response.encoding = 'utf-8'
+        soup = BeautifulSoup(response.text, 'html.parser')
+
+        # 提取新闻条目
+        articles = []
+        # 日经新闻通常使用特定的类名包裹文章标题，此处根据实际DOM进行提取
+        for item in soup.select('article')[:12]: # 抓取前12条以确保页面长度
+            title = item.find('span', class_=lambda x: x and 'title' in x)
+            summary = item.find('p')
+            if title:
+                articles.append({
+                    "title": title.get_text().strip(),
+                    "summary": summary.get_text().strip() if summary else "最新の市場動向に関する詳細な分析レポートです。"
+                })
+
+        # 构建符合 V5 要求的白页模板
+        html_content = f"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>経済・マーケット最新情報 - 投資ニュースポータル</title>
+    <style>
+        body {{ font-family: 'Noto Sans JP', sans-serif; color: #333; line-height: 1.8; margin: 0; background: #f9f9f9; }}
+        .header {{ background: #003366; color: #fff; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; }}
+        .container {{ max-width: 800px; margin: 20px auto; background: #fff; padding: 40px; box-shadow: 0 0 10px rgba(0,0,0,0.05); }}
+        .article {{ margin-bottom: 40px; border-bottom: 1px solid #eee; padding-bottom: 20px; }}
+        .title {{ font-size: 20px; color: #003366; font-weight: bold; margin-bottom: 10px; }}
+        .meta {{ font-size: 12px; color: #999; margin-bottom: 15px; }}
+        .summary {{ font-size: 15px; text-align: justify; }}
+        .footer {{ text-align: center; padding: 40px; color: #999; font-size: 12px; border-top: 1px solid #eee; }}
+    </style>
+</head>
+<body>
+    <div class="header">マーケット・インサイト</div>
+    <div class="container">
+        <div class="meta">更新日: {datetime.date.today()} | 専門家による最新市場分析</div>
         """
 
-    def fetch_jp_content(self, keyword):
-        """抓取日本财经站点的摘要内容"""
-        print(f"🔍 正在检索日本市场关键词: {keyword}...")
-        try:
-            # 模拟检索日本雅虎财经或类似资讯站 (演示路径)
-            search_url = f"https://www.bing.com/search?q={keyword}+株式+解説&setlang=ja"
-            resp = requests.get(search_url, headers=self.headers, timeout=15)
-            soup = BeautifulSoup(resp.text, 'html.parser')
-            
-            # 提取搜索结果中的描述性文字作为内容素材
-            snippets = [s.get_text() for s in soup.find_all('p') if len(s.get_text()) > 40]
-            return snippets
-        except Exception as e:
-            print(f"❌ 抓取失败: {e}")
-            return []
+        for art in articles:
+            html_content += f"""
+        <div class="article">
+            <div class="title">{art['title']}</div>
+            <p class="summary">{art['summary']}</p>
+        </div>"""
 
-    def build(self, keywords, output_file="white_template.html"):
-        main_title = f"{keywords[0]}を中心とした日本市場の動向と投資家保護の重要性"
-        body_html = ""
+        html_content += """
+        <div class="footer">
+            &copy; 2025 Market Insight Japan. All Rights Reserved.<br>
+            利用規約 | プライバシーポリシー | 特定商取引法に基づく表記
+        </div>
+    </div>
+</body>
+</html>"""
 
-        for kw in keywords:
-            snippets = self.fetch_jp_content(kw)
-            if snippets:
-                # 随机组合 3 段内容，确保存储内容的唯一性
-                selected = random.sample(snippets, min(len(snippets), 3))
-                section = f"<h2>{kw}に関する市場分析</h2>"
-                section += "".join([f"<p>{s}</p>" for s in selected])
-                body_html += section
-                time.sleep(random.uniform(1, 3)) # 避免触发目标站频率限制
-
-        final_html = self.template.format(title=main_title, content=body_html)
+        with open("white_template.html", "w", encoding="utf-8") as f:
+            f.write(html_content)
         
-        with open(output_file, "w", encoding="utf-8") as f:
-            f.write(final_html)
-        print(f"✅ 日文合规白页生成成功: {os.path.abspath(output_file)}")
+        print(f"✅ 成功！已生成长篇幅资讯外壳，共 {len(articles)} 条新闻。")
+        print("💡 该页面现在具备足够的物理高度，完美支持 V5 脚本的 500px 滚动触发。")
+
+    except Exception as e:
+        print(f"❌ 采集失败: {e}")
 
 if __name__ == "__main__":
-    # 针对日本股票市场的核心关键词
-    jp_keywords = ["新NISA", "東証プライム", "株主優待", "配当利回り", "日経平均"]
-    JapanStockWhiteGen().build(jp_keywords)
+    generate_white_content()
